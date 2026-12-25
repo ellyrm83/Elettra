@@ -1,6 +1,6 @@
 // Service worker: l'app si apre anche con rete debole (i dati si sincronizzano appena torna la connessione)
 const CACHE = "elettra-v1";
-const FILES = ["./", "index.html", "config.js?v=7", "adapter.js?v=13", "atelier.js?v=1", "looks/fragola.jpg", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-180.png"];
+const FILES = ["./", "index.html", "config.js?v=9", "adapter.js?v=13", "atelier.js?v=1", "looks/fragola.jpg", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-180.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("elettra-v") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 // "Condividi → PROF" (es. da CamScanner): il file arriva qui, viene messo da parte e l'app lo apre
