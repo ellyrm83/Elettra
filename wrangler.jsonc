@@ -1,0 +1,12 @@
+{
+  // Servizio AI di PROF di Elettra: Cloudflare lo legge da GitHub e lo pubblica da solo.
+  "name": "elettra",
+  "main": "strumenti/ai-worker.js",
+  "compatibility_date": "2025-01-01",
+  "workers_dev": true,
+  "vars": {
+    "PROJECT_ID": "INCOLLA-ID-PROGETTO",
+    "ORIGIN": "https://ellyrm83.github.io"
+  }
+  // La chiave ANTHROPIC_API_KEY si inserisce nel pannello Cloudflare come "Segreto"
+}
