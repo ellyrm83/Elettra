@@ -967,6 +967,13 @@ function save(s,now){s.updated=Date.now();ls.set('elettra-schede-v1',schede);if(
  timers[s.id]=setTimeout(()=>{const body=JSON.parse(JSON.stringify(s));chains[s.id]=(chains[s.id]||Promise.resolve()).then(()=>col.doc(s.id).set(body)).catch(()=>{})},now?0:900)}
 function saveBook(b){ls.set('elettra-libri-v1',libri);if(bcol)bcol.doc(b.id).set(JSON.parse(JSON.stringify(b))).catch(()=>toast('Libro salvato solo su questo dispositivo'))}
 
+// libri adottati per la classe quarta, anno 2026/27
+const DISC=/discipline/i,DISC_M=['storia','geografia','scienze','matematica'];
+function seedLibri(){if(ls.get('elettra-seed-libri',0))return;
+ for(const [isbn,materia,titolo,autori] of [['9788809964716','Inglese','I Like Gold 4','AA.VV. · Giunti ELT'],['9791223231036','Religione','Un nuovo cielo a colori 4-5','Francesco De Rossi · Giunti Scuola'],['9791223230893','Italiano','Fantastico leggere 4 (sussidiario dei linguaggi)','AA.VV. · Giunti Scuola'],['9788847307452','Sussidiario delle discipline','Nel cuore dei saperi unico 4','AA.VV. · Cetem']]){
+  if(libri.some(b=>b.isbn===isbn))continue;const b={id:'b'+isbn,materia,titolo,isbn,autori,facoltativo:false,capitoli:[],pagine:[],updated:Date.now()};libri.push(b);saveBook(b)}
+ ls.set('elettra-seed-libri',1);ls.set('elettra-libri-v1',libri)}
+
 /* immagini e PDF */
 async function toJpeg(src,max=1600){const bmp=await createImageBitmap(src);const k=Math.min(1,max/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,'image/jpeg',.82))}
 let pdfLoad=null;
@@ -1084,10 +1091,10 @@ $('#books').addEventListener('click',e=>{const s=e.target.closest('[data-study]'
  if(d){if(d.dataset.c!=='1'){d.dataset.c='1';d.textContent='Tocca ancora per eliminare';return}libri=libri.filter(b=>b.id!==d.dataset.bdelete);ls.set('elettra-libri-v1',libri);if(bcol)bcol.doc(d.dataset.bdelete).delete().catch(()=>{});renderLibri();return}
  if(!s)return;const [bid,ci,pi,lz]=s.dataset.study.split('|');const b=libri.find(x=>x.id===bid),c=b.capitoli[+ci],p=+pi>=0?c.paragrafi[+pi]:'';
  const tit=p||c.titolo;let sc=schede.find(x=>x.bookId===bid&&x.titolo===tit);
- if(!sc){sc=blank();Object.assign(sc,{materia:b.materia,titolo:tit,capitolo:(p?c.titolo:'')+(c.pagina?' (da p. '+c.pagina+')':''),bookId:bid,pagine:pagesFromIndex(c,+pi)});schede.push(sc);save(sc,true)}
+ if(!sc){sc=blank();const dm=DISC.test(b.materia)?matName(DISC_M.find(k=>k===matKey(c.titolo+' '+tit))||'storia'):b.materia;Object.assign(sc,{materia:dm,titolo:tit,capitolo:(p?c.titolo:'')+(c.pagina?' (da p. '+c.pagina+')':''),bookId:bid,pagine:pagesFromIndex(c,+pi)});schede.push(sc);save(sc,true)}
  openProf(sc,lz?'lezione':'studio',lz?`Fammi lezione su "${tit}" (libro ${b.titolo}${sc.pagine?', pagine '+sc.pagine:''}).`:`Oggi studio "${tit}" dal libro ${b.titolo}${sc.pagine?' (pagine '+sc.pagine+')':c.pagina?' (capitolo che inizia a pagina '+c.pagina+')':''}. Da dove partiamo?`)});
 function booksTxt(s){if(!libri.length)return 'Nessun indice di libro caricato.';
- const rel=s?.bookId?libri.filter(b=>b.id===s.bookId):s?.materia?libri.filter(b=>matKey(b.materia)===matKey(s.materia)):libri;
+ const rel=s?.bookId?libri.filter(b=>b.id===s.bookId):s?.materia?libri.filter(b=>matKey(b.materia)===matKey(s.materia)||(DISC.test(b.materia)&&DISC_M.includes(matKey(s.materia)))):libri;
  const list=(rel.length?rel:libri);let t='INDICI DEI LIBRI DI ELETTRA (usali per trovare argomenti e pagine; non inventare pagine che non ci sono):\n';
  for(const b of list){t+=`\n# ${b.titolo} (${b.materia})\n`+(b.capitoli||[]).map(c=>`- ${c.titolo}${c.pagina?' p.'+c.pagina:''}${rel.length===1&&c.paragrafi?.length?': '+c.paragrafi.join('; '):''}`).join('\n')}
  if(!rel.length||rel.length<libri.length)t+='\nAltri libri: '+libri.filter(b=>!list.includes(b)).map(b=>b.titolo+' ('+b.materia+')').join(', ');
@@ -2369,7 +2376,7 @@ route();
 const use=n=>{try{return Promise.resolve(window.claude?.use?.(n)).catch(()=>null)}catch(e){return Promise.resolve(null)}};
 (async()=>{const [d,u]=await Promise.all([use('db'),use('user')]);let id=null;try{id=u?await u.id():null}catch(e){}
  if(!d)return;const lim=p=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(0),10000))]);
- try{const bc=d.collection('libri');const bs=await lim(bc.get());bcol=bc;const rb=bs.docs.map(x=>x.data()).filter(Boolean).map(x=>JSON.parse(JSON.stringify(x)));const ids=new Set(rb.map(b=>b.id));const ex=libri.filter(b=>!ids.has(b.id));libri=[...rb,...ex];const VECCHI=new Set(["b9788824744683", "b9788808543806", "b9788808620965", "b9788849422832", "b9788808799883", "b9788808504388", "b9788800362962", "b9788893797627", "b9788808492043", "b9788858335208", "b9788857730424", "b9788808820204", "b9788857792712", "b9788805081509"]);for(const b of libri.filter(b=>VECCHI.has(b.id)&&!(b.capitoli||[]).length&&!(b.pagine||[]).length)){libri.splice(libri.indexOf(b),1);const n=ex.indexOf(b);if(n>=0)ex.splice(n,1);try{await bc.doc(b.id).delete()}catch(e){}}ex.forEach(saveBook);ls.set('elettra-libri-v1',libri)}catch(e){bcol=null}
+ try{const bc=d.collection('libri');const bs=await lim(bc.get());bcol=bc;const rb=bs.docs.map(x=>x.data()).filter(Boolean).map(x=>JSON.parse(JSON.stringify(x)));const ids=new Set(rb.map(b=>b.id));const ex=libri.filter(b=>!ids.has(b.id));libri=[...rb,...ex];const VECCHI=new Set(["b9788824744683", "b9788808543806", "b9788808620965", "b9788849422832", "b9788808799883", "b9788808504388", "b9788800362962", "b9788893797627", "b9788808492043", "b9788858335208", "b9788857730424", "b9788808820204", "b9788857792712", "b9788805081509"]);for(const b of libri.filter(b=>VECCHI.has(b.id)&&!(b.capitoli||[]).length&&!(b.pagine||[]).length)){libri.splice(libri.indexOf(b),1);const n=ex.indexOf(b);if(n>=0)ex.splice(n,1);try{await bc.doc(b.id).delete()}catch(e){}}ex.forEach(saveBook);ls.set('elettra-libri-v1',libri);seedLibri();if(location.hash==='#libri')renderLibri()}catch(e){bcol=null}
  if(id){try{const c=d.collection('data/users/'+id);const snap=await lim(c.get());col=c;const remote=snap.docs.map(x=>x.data()).filter(x=>x&&typeof x.id==='string'&&x.id.startsWith('s')).map(x=>JSON.parse(JSON.stringify(x)));
   for(const x of snap.docs){const d=x.data();if(!d||typeof d.id!=='string')continue;
    if(d.id.startsWith('chat-')){const k=d.mat||d.id.slice(5);const loc=chats[k];if(!loc||(d.updated||0)>(loc.updated||0)){chats[k]={messages:JSON.parse(JSON.stringify(d.messages||[])),memoria:d.memoria||'',memAt:d.memAt||0,updated:d.updated||0,pId:d.pId||'',mode:d.mode||'studio'}}else saveChat(k)}
