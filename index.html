@@ -648,8 +648,13 @@ nav.tabs{background:#fff;border-top:2px solid var(--line)}nav.tabs a{color:#7756
    <h3>Materiali di supporto</h3>
    <p class="hint">Libri e dispense <b>che non sono il libro di testo</b> (per esempio la collana Studio Facile). Il prof li usa per spiegare meglio, con disegni, esempi ed esercizi, ma il riferimento per lo studio e le interrogazioni resta sempre il libro di testo.</p>
    <div class="row" style="gap:10px"><div style="flex:1 1 160px"><label class="f" for="supMat">Materia</label><input type="text" id="supMat" list="materie" value="Matematica"></div></div>
-   <div class="row" style="margin-top:8px"><label class="btn hi" for="supFile">Carica PDF di supporto</label><span class="hint" id="supStatus"></span></div>
+   <div class="row" style="margin-top:8px"><label class="btn hi" for="supCam">📷 Scatta foto</label><label class="btn" for="supPics">Foto dalla galleria</label><label class="btn" for="supFile">Carica PDF di supporto</label></div>
+   <input type="file" id="supCam" accept="image/*" capture="environment" hidden>
+   <input type="file" id="supPics" accept="image/*" multiple hidden>
    <input type="file" id="supFile" accept="application/pdf" multiple hidden>
+   <div class="thumbs" id="supThumbs"></div>
+   <div id="supPhotoBox" hidden><label class="f" for="supName">Argomento (facoltativo)</label><input type="text" id="supName" placeholder="Per esempio: Il ciclo dell'acqua"><p class="hint">Puoi scattare altre pagine, poi salva.</p><button class="btn hi full" id="supSave">Salva le foto</button></div>
+   <p class="hint" id="supStatus"></p>
    <div id="supList" style="margin-top:8px"></div>
   </div>
   <div class="card" id="addBook">
@@ -1721,11 +1726,29 @@ async function readSup(files){const st=$('#supStatus');const m=$('#supMat').valu
   catch(e){st.textContent='Non riesco ad aprire '+f.name}}renderSup()}
 function renderSup(){const el=$('#supList');if(!el)return;el.innerHTML=supporti.length?supporti.map(x=>`<div class="row" style="justify-content:space-between;border-bottom:1px dashed var(--line);padding:5px 0"><span><b>${esc(x.titolo)}</b> <span class="mute">· ${esc(matName(matKey(x.materia)))} · ${x.pages.length} pag.</span></span><button class="btn sm red" data-supdel="${x.id}">Togli</button></div>`).join(''):'<p class="mute">Nessun materiale di supporto.</p>'}
 $('#supFile').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';readSup(f)});
+// foto del materiale: si accumulano, poi il prof le trascrive e le salva sotto la materia scelta
+let supImgs=[],supBusy=false;
+function drawSupThumbs(){$('#supThumbs').innerHTML=supImgs.map((x,i)=>`<div class="thumb"><img alt="" src="${x.url}"><span>Pag. ${i+1}</span><button class="x" data-sdel="${i}" aria-label="Togli">×</button></div>`).join('');$('#supPhotoBox').hidden=!supImgs.length}
+async function addSupPhotos(files){$('#supStatus').textContent='Preparo le foto…';for(const x of await filesToImages(files)){x.url=URL.createObjectURL(x.blob);supImgs.push(x)}drawSupThumbs();$('#supStatus').textContent=''}
+for(const id of ['#supCam','#supPics'])$(id).addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';addSupPhotos(f)});
+$('#supThumbs').addEventListener('click',e=>{const i=e.target.dataset.sdel;if(i!=null&&!supBusy){supImgs.splice(+i,1);drawSupThumbs()}});
+$('#supSave').addEventListener('click',async()=>{const st=$('#supStatus');if(supBusy||!supImgs.length)return;
+ if(!sample||!imgOK){st.textContent='Il prof non è attivo: le foto restano qui, riprova tra poco.';return}
+ supBusy=true;$('#supSave').disabled=true;const m=$('#supMat').value.trim()||'Matematica',batch=[...supImgs],pages=[],done=[];let err='';
+ for(let i=0;i<batch.length;i++){st.textContent=`Il prof sta leggendo la pagina ${i+1} di ${batch.length}…`;
+  try{const r=await ai(`Trascrivi fedelmente in italiano tutto il testo di questa pagina di materiale scolastico di quarta elementare (materia: ${m}). Descrivi in breve, tra parentesi quadre, disegni, schemi e tabelle utili. Non aggiungere spiegazioni e non inventare. Se la pagina è illeggibile rispondi solo: ILLEGGIBILE`,{images:[batch[i].blob],complex:true});
+   const t=String(r.text||'').trim();if(t&&!/^ILLEGGIBILE/i.test(t)){pages.push(t.slice(0,4000));done.push(batch[i])}}catch(e){err=aiErr(e);break}}
+ if(pages.length){const tit=($('#supName').value.trim()||'Foto di '+m+' del '+new Date().toLocaleDateString('it-IT')).slice(0,120);
+  let x=supporti.find(y=>y.foto&&y.titolo===tit&&matKey(y.materia)===matKey(m));
+  if(x){x.pages=x.pages.concat(pages);x.added=Date.now()}else{x={id:'u'+uid(),titolo:tit,materia:m,pages,foto:true,added:Date.now()};supporti.push(x)}saveSup(x);renderSup()}
+ supImgs=supImgs.filter(x=>!done.includes(x));drawSupThumbs();if(!supImgs.length)$('#supName').value='';
+ st.textContent=err||(pages.length?`Salvate ${pages.length} pagine in ${m}.`+(supImgs.length?' Quelle rimaste sono poco leggibili: rifai la foto.':''):'Non riesco a leggere le foto: rifalle con più luce.');
+ supBusy=false;$('#supSave').disabled=false});
 $('#supList').addEventListener('click',e=>{const b=e.target.closest('[data-supdel]');if(!b)return;if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Sicuro?';return}supporti=supporti.filter(y=>y.id!==b.dataset.supdel);ls.set('elettra-sup-v1',supporti);if(col)col.doc('sup-'+b.dataset.supdel).delete().catch(()=>{});renderSup()});
 function supTxt(k){const S=supporti.filter(x=>matKey(x.materia)===k);if(!S.length)return '';
  const sc=get(pId),q=[sc?.titolo,sc?.capitolo,...chat.filter(m=>m.role==='user'&&!m.hidden).slice(-4).map(m=>m.content),...chat.filter(m=>m.role==='assistant').slice(-2).map(m=>m.content)].join(' ').toLowerCase();
  const words=[...new Set(q.match(/[a-zàèéìòù]{5,}/g)||[])].filter(w=>!/^(adriano|perch|quest|quell|allora|prof|sempre|ancora|anche|molto|sono|della|delle|degli|nella|come|cosa)/.test(w));
- const cand=[];for(const x of S)x.pages.forEach((t,i)=>{if(i<2)return;const lt=t.toLowerCase();let sc2=0;for(const w of words)if(lt.includes(w.slice(0,Math.max(5,w.length-2))))sc2++;if(sc2)cand.push({x,i,t,sc:sc2})});
+ const cand=[];for(const x of S)x.pages.forEach((t,i)=>{if(i<2&&!x.foto)return;const lt=t.toLowerCase();let sc2=0;for(const w of words)if(lt.includes(w.slice(0,Math.max(5,w.length-2))))sc2++;if(sc2)cand.push({x,i,t,sc:sc2})});
  cand.sort((a,b)=>b.sc-a.sc);const pick=cand.slice(0,5);
  const list='Disponibili: '+S.map(x=>`"${x.titolo}"`).join(', ');
  return `MATERIALI DI SUPPORTO (NON sono il libro di testo: usali solo per spiegare meglio, con i loro esempi, schemi ed esercizi; non chiamarli "il tuo libro", non dare le loro pagine come pagine da studiare per la scuola: il riferimento per lo studio, le verifiche e le interrogazioni resta sempre il libro di testo e il programma della classe; se trattano argomenti più avanzati del programma della sua classe, usali solo se Elettra lo chiede). ${list}.`+(pick.length?'\n'+pick.map(p=>`--- ${p.x.titolo}, pagina ${p.i+1} ---\n${p.t.slice(0,2200)}`).join('\n').slice(0,10000):'')}
