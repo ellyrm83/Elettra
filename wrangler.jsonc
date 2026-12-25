@@ -5,7 +5,7 @@
   "compatibility_date": "2025-01-01",
   "workers_dev": true,
   "vars": {
-    "PROJECT_ID": "INCOLLA-ID-PROGETTO",
+    "PROJECT_ID": "elettra-e8370",
     "ORIGIN": "https://ellyrm83.github.io"
   }
   // La chiave ANTHROPIC_API_KEY si inserisce nel pannello Cloudflare come "Segreto"

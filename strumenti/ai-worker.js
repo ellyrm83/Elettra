@@ -3,7 +3,7 @@
 // Impostazioni (nel pannello Cloudflare, vedi LEGGIMI.md):
 //   ANTHROPIC_API_KEY → la chiave presa da console.anthropic.com (segreto)
 //   OPENAI_API_KEY → la chiave presa da platform.openai.com, per la voce naturale (segreto, facoltativo)
-//   PROJECT_ID, ORIGIN → facoltativi (predefiniti: INCOLLA-ID-PROGETTO, https://ellyrm83.github.io)
+//   PROJECT_ID, ORIGIN → facoltativi (predefiniti: elettra-e8370, https://ellyrm83.github.io)
 const MODELS = { quick: "claude-haiku-5-5", default: "claude-haiku-5-5", complex: "claude-sonnet-5-5" };
 // default = Haiku (economico); complex = Sonnet: lo usa l'app per le materie in "qualità alta", le foto, gli indici e la correzione finale dell'esposizione
 const MAXTOK = { quick: 900, default: 1600, complex: 8000 };
@@ -36,7 +36,7 @@ async function isOwner(uid, tok, projectId) {
 export default {
   async fetch(req, env) {
     const origin = env.ORIGIN || "https://ellyrm83.github.io";
-    const PID = env.PROJECT_ID || "INCOLLA-ID-PROGETTO";
+    const PID = env.PROJECT_ID || "elettra-e8370";
     const cors = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Lingua, X-Contesto", "Access-Control-Allow-Methods": "POST, OPTIONS" };
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     if (req.method !== "POST") {
