@@ -12,6 +12,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="programma-ministeriale.js?v=1"></script>
 <script src="atelier.js?v=1"></script>
 <script src="config.js?v=9"></script>
 <script src="adapter.js?v=13"></script>
@@ -638,6 +639,11 @@ nav.tabs{background:#fff;border-top:2px solid var(--line)}nav.tabs a{color:#7756
  </div></header>
  <div class="wrap">
   <div class="card links" data-links></div>
+  <div class="card" id="minCard">
+   <h3>Programma ministeriale</h3>
+   <p class="hint">La base per il prof: Indicazioni nazionali 2012, quelle di chi è in quarta nel 2026/27, riassunte. Gli obiettivi valgono per la fine della quinta; gli argomenti di quarta sono indicativi, decidono le maestre.</p>
+   <div id="minList"></div>
+  </div>
   <div class="card">
    <h3>Elenco dei libri della classe</h3>
    <p class="hint">Carica il PDF (o una foto) con l'elenco dei libri adottati: il prof li aggiunge tutti, materia per materia. Quelli già presenti non vengono duplicati.</p>
@@ -1056,7 +1062,10 @@ ${txt?'Testo dell\'elenco:\n'+txt.slice(0,30000):''}`;
    const b={id:'b'+(isbn||uid()),materia:String(x.materia||''),titolo:t,isbn,autori:String(x.autori||''),facoltativo:!!x.facoltativo,capitoli:[],pagine:[],updated:Date.now()};libri.push(b);saveBook(b);n++}
   st.textContent=n?`Aggiunti ${n} libri. Ora puoi caricare l'indice di ognuno.`:L.length?'Questi libri c\'erano già tutti.':'Non ho trovato libri: prova con un file più leggibile.';renderLibri()}
  catch(er){st.textContent=aiErr(er)}});
-function renderLibri(){renderSup();setTimeout(drawOcr,0);drawLinks();const L=[...libri].sort((a,b)=>(a.materia||'').localeCompare(b.materia||''));
+function ministerialeTxt(k){const L=(window.PROGRAMMA_MIN||[]).filter(x=>x.k===k||(k==='storia'&&x.k==='civica'));if(!L.length)return '';
+ return 'PROGRAMMA MINISTERIALE (base di riferimento, NON è ciò che la classe ha già fatto: per quello contano il registro e i libri; resta al livello di una quarta elementare)\n'+L.map(x=>`# ${x.n}\nObiettivi entro la quinta: ${x.obiettivi.join('; ')}\nDi solito in quarta: ${x.quarta.join('; ')}`).join('\n')}
+function renderMin(){const el=$('#minList');if(!el||el.innerHTML)return;const ul=a=>'<ul>'+a.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>';el.innerHTML=(window.PROGRAMMA_MIN||[]).map(x=>`<details><summary><b>${esc(x.n)}</b></summary><div><p class="hint">Di solito in quarta</p>${ul(x.quarta)}<p class="hint">Obiettivi entro la quinta</p>${ul(x.obiettivi)}</div></details>`).join('')}
+function renderLibri(){renderMin();renderSup();setTimeout(drawOcr,0);drawLinks();const L=[...libri].sort((a,b)=>(a.materia||'').localeCompare(b.materia||''));
  $('#books').innerHTML=L.length?L.map(b=>`<details class="card" style="padding:0"><summary>${esc(b.titolo)} <span class="mute" style="font-family:inherit;font-size:15px;font-weight:400">${esc(b.materia)}${(b.capitoli||[]).length?'':' · indice da caricare'}</span></summary><div>
  ${b.isbn?`<p class="hint">ISBN ${esc(b.isbn)}</p>`:''}
  <div class="cap" style="border-top:0"><p class="hint">${(b.capitoli||[]).length?'Mancano delle pagine dell\'indice? Aggiungile:':'Fotografa le pagine dell\'indice (o carica il PDF): il prof saprà dove si trova ogni argomento.'}</p>
@@ -1401,6 +1410,7 @@ ${mat!=='organizzazione'?`LIVELLO DI PREPARAZIONE (gioco dell'app): ${L_(mat).lv
 ${verificheTxt(mat)}
 ${votiTxt(mat)}
 ${programmaTxt(mat)}
+${ministerialeTxt(mat)}
 ${pianoTxt(mat)}
 ${lettureTxt(mat)}
 ${agendaTxt()}`}
